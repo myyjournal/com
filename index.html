@@ -38,7 +38,7 @@ body{background-image:radial-gradient(circle 280px at var(--x,75%) var(--y,15%),
 cite{display:block;font:normal .8rem 'Special Elite',monospace;margin-top:10px;opacity:.7}
 blockquote button,.row button{font-size:.75rem;padding:2px 8px;border:0;background:none;color:var(--dim)}
 form{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0;align-items:center;padding:14px;border:1px solid #444}
-.shelf{display:grid;grid-template-columns:repeat(5,minmax(0,136px));gap:32px 22px;align-items:end;align-content:start;min-height:240px;padding:20px 14px 0;border-bottom:14px solid #2a2a2a}.shelf>p{grid-column:1/-1}.shelf .cover{width:100%;height:auto;aspect-ratio:136/202}@media(max-width:700px){.shelf{gap:24px 8px;padding:20px 4px 0;font-size:.75rem}.shelf .sticker{font-size:1.5rem;top:-10px;right:-4px}.shelf .grip{padding:6px 2px}}
+.shelf{display:grid;grid-template-columns:repeat(5,minmax(0,136px));gap:32px 22px;align-items:end;align-content:start;min-height:240px;padding:20px 14px 0;border-bottom:14px solid #2a2a2a}.shelf>p{grid-column:1/-1}.season{flex-basis:100%;display:flex;flex-wrap:wrap;gap:8px;align-items:center}.linklist{display:flex;flex-direction:column;gap:6px;max-height:240px;overflow-y:auto;margin:10px 0}.linklist button{flex:none;text-align:left}.shelf .cover{width:100%;height:auto;aspect-ratio:136/202}@media(max-width:700px){.shelf{gap:24px 8px;padding:20px 4px 0;font-size:.75rem}.shelf .sticker{font-size:1.5rem;top:-10px;right:-4px}.shelf .grip{padding:6px 2px}}
 .book{min-width:0;overflow-wrap:anywhere;cursor:pointer;transition:transform .2s}.book:hover,.book:focus-visible{transform:translateY(-10px) rotate(-3deg)}
 .cover{width:136px;height:202px;object-fit:cover;display:flex;align-items:center;justify-content:center;text-align:center;border:1px solid #666;background:#141414;overflow:hidden;overflow-wrap:anywhere;filter:grayscale(1)}
 .book:hover .cover{filter:none;box-shadow:6px 6px 0 #fff}
@@ -200,12 +200,13 @@ data[key].unshift({a:a.value,b:b?b.value:'',s:s?s.value:'',img,sec:sec?sec.value
 if(pic&&!img)el('p','Added without a cover. That image could not be read, so try a JPG or PNG.',view).scrollIntoView()});
 f.onsubmit=e=>{e.preventDefault();add.click()};
 }
+const pct=(e,n)=>n?Math.min(100,Math.floor((e||0)*100/n)):0;
 function shelves(key,sts){
 for(const [v,n] of sts){el('h2',n,view);const sh=el('div','',view,'shelf'),list=sorted(data[key]).filter(x=>x.s===v&&(!favOnly||x.fav));
 if(!list.length)el('p','Empty shelf.',sh);
 for(const x of list){const d=el('div','',sh,'book');d.title=x.a;
 if(x.img){const i=el('img','',d,'cover');i.src=x.img;i.alt=x.a}else el('div',x.a,d,'cover');
-if(x.fav)el('span','★',d,'sticker');if(x.rate)el('div','★'.repeat(x.rate),d);if(x.n)el('div',(x.e||0)+' / '+x.n,d);
+if(x.fav)el('span','★',d,'sticker');if(x.rate)el('div','★'.repeat(x.rate),d);if(x.n)el('div',pct(x.e,x.n)+'% · '+(x.e||0)+' / '+x.n,d);if(x.seasons)el('div',x.seasons.length+(x.seasons.length>1?' seasons':' season'),d);
 d.tabIndex=0;d.setAttribute('role','button');d.onclick=()=>study(key,x,sts);d.onkeydown=e=>{if(e.key==='Enter')study(key,x,sts)}}}
 }
 function editor(p,val,label,change){
@@ -263,9 +264,19 @@ file.onchange=async()=>{const img=await shrink(file.files[0]);if(img){x.img=img;
 const sc=select(d,[['Anime','Anime'],['Shows','Shows & Movies'],['Philosophers','Philosophers']]);sc.setAttribute('aria-label','Section');sc.value=x.sec||'Anime';sc.onchange=()=>{x.sec=sc.value;keep()};
 el('strong','Linked to your shelves',d);
 const box=el('div','',d,'tabs');x.links=x.links||[];
-const showLinks=()=>{box.replaceChildren();x.links.forEach(l=>{button(l.a+' \u2715',box,()=>{x.links.splice(x.links.indexOf(l),1);keep();showLinks()}).title='Remove link'});if(!x.links.length)el('small','Nothing linked yet.',box)};showLinks();
-const opts=[];[['Bookshelf','Book'],['Movies','Movie'],['Anime','Anime'],['Web series','Show']].forEach(([k,n])=>data[k].forEach(it=>opts.push([JSON.stringify({k,a:it.a}),n+': '+it.a])));
-if(opts.length){const pick=select(d,opts);pick.setAttribute('aria-label','Title to link');button('Link it',d,()=>{const v=JSON.parse(pick.value);if(!x.links.some(l=>l.k===v.k&&l.a===v.a)){x.links.push(v);keep();showLinks()}})}else el('p','Add a book or show to a shelf first, then link it here.',d);
+let showLinks=()=>{box.replaceChildren();x.links.forEach(l=>{button(l.a+' \u2715',box,()=>{x.links.splice(x.links.indexOf(l),1);keep();showLinks()}).title='Remove link'});if(!x.links.length)el('small','Nothing linked yet.',box)};showLinks();
+const types=[['Anime','Anime'],['Movies','Movies'],['Web series','Shows'],['Bookshelf','Books']];
+if(types.some(([k])=>data[k].length)){
+let cat=(types.find(([k])=>data[k].length))[0];
+const tabs=el('div','',d,'tabs'),find1=field(d,'Type a title to find it'),res=el('div','',d,'linklist');
+const list=()=>{res.replaceChildren();const v=find1.value.trim().toLowerCase(),seen=new Set;
+data[cat].filter(it=>it.a.toLowerCase().includes(v)).sort((m,n)=>m.a.localeCompare(n.a)).forEach(it=>{if(seen.has(it.a))return;seen.add(it.a);
+const has=x.links.some(l=>l.k===cat&&l.a===it.a);
+button((has?'\u2713 ':'')+it.a,res,()=>{const i=x.links.findIndex(l=>l.k===cat&&l.a===it.a);if(i<0)x.links.push({k:cat,a:it.a});else x.links.splice(i,1);keep();showLinks()}).className=has?'on':''});
+if(!seen.size)el('small',v?'No title matches that.':'Nothing on this shelf yet.',res)};
+const cats=()=>{tabs.replaceChildren();types.forEach(([k,n])=>button(n,tabs,()=>{cat=k;cats();list()}).className=k===cat?'on':'')};
+const oldShow=showLinks;showLinks=()=>{oldShow();list()};
+find1.oninput=list;cats();list()}else el('p','Add a book or show to a shelf first, then link it here.',d);
 button('Remove photo',d,()=>{x.img='';keep()});d.showModal()}
 const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 const todayK=()=>iso(new Date());
@@ -383,6 +394,9 @@ if(v&&!count&&tab==='Cinema'){const k=['Movies','Anime','Web series'].find(k=>da
 document.getElementById('found').textContent=v?count+' found':'';
 if(first)first.scrollIntoView({block:'center',inline:'center'});
 }
+document.addEventListener('click',e=>{if(!q||e.target.closest('button,a,input,select,textarea,label,dialog,.book,.entry,.row,blockquote,#bellbox'))return;
+q='';const i=view.querySelector('input[aria-label=Search]');if(i)i.value='';find()},true);
+document.body.onclick=()=>{};
 function modal(){const d=el('dialog','',document.body);d.onclose=()=>{d.remove();draw()};button('Close',d,()=>d.close());return d}
 function study(key,x,sts){
 const d=modal();x.notes=x.notes||{};
@@ -406,14 +420,36 @@ const rules=()=>{const before=x.s;
 if(x.n&&x.e>=x.n){x.e=x.n;x.s=doneV;if(!x.done)x.done=today}
 else if(x.done&&x.done<=today){x.s=doneV;if(x.n)x.e=x.n}
 else if(x.e>0&&x.s!==nowV&&x.s!==doneV)x.s=nowV;
+if(x.seasons&&x.n&&x.e===x.n)x.seasons.forEach(z=>z.e=z.n);
 return x.s!==before};
 const pd=el('div','',d,'tabs');meta.after(pd);
+const total=()=>{x.n=x.seasons.every(z=>z.n)?x.seasons.reduce((t,z)=>t+z.n,0):undefined;x.e=x.seasons.reduce((t,z)=>t+(z.e||0),0)};
+const update=()=>{total();if(!(x.n&&x.e>=x.n)){x.done='';if(x.s===doneV)x.s=nowV}
+const moved=rules();keep();if(moved)warn.textContent='Moved to '+sts.find(a=>a[0]===x.s)[1];f.value=x.done||'';drawProg()};
 const drawProg=()=>{pd.replaceChildren();if(!unit)return;
+const serial=key==='Anime'||key==='Web series';
+if(serial){const c=field(el('label','Number of seasons ',pd,'season'),'Number of seasons');c.type='number';c.min=0;c.max=60;c.style.width='13em';c.value=x.seasons?x.seasons.length:'';
+c.onchange=()=>{const want=Math.min(60,Math.max(0,parseInt(c.value)||0)),list=x.seasons||(want&&(x.n||x.e)?[{n:x.n,e:x.e||0}]:[]);
+while(list.length<want)list.push({e:0});
+while(list.length>want&&!list[list.length-1].n&&!list[list.length-1].e)list.pop();
+const kept=list.length>want;if(list.length){x.seasons=list;total()}else delete x.seasons;keep();
+if(kept)warn.textContent='Seasons with episodes were kept. Set their numbers to 0 first to remove them.';drawProg()}}
+if(serial&&x.seasons){
+x.seasons.forEach((se,i)=>{const row=el('div','',pd,'season');el('strong','Season '+(i+1),row);
+const de=field(row,'Done'),to=field(row,'Episodes');[de,to].forEach(z=>{z.type='number';z.min=0;z.style.width='6.5em'});de.value=se.e||'';to.value=se.n||'';
+const set=(e,n)=>{se.n=n||undefined;se.e=Math.max(0,e||0);if(se.n&&se.e>se.n)se.e=se.n;update()};
+de.onchange=to.onchange=()=>set(parseInt(de.value),parseInt(to.value));
+el('span',pct(se.e,se.n)+'% watched',row);
+button('+1',row,()=>set((se.e||0)+1,se.n));
+if(se.n)button('Complete',row,()=>set(se.n,se.n));
+const pr=el('progress','',row);pr.max=se.n||1;pr.value=se.n?se.e:0});
+el('strong',x.n?'Whole series: '+pct(x.e,x.n)+'% ('+x.e+' / '+x.n+' episodes)':'Enter the episode total for every season to see the overall percent.',pd,'season');
+return}
 const e=field(pd,unit+' done'),n=field(pd,'Total '+unit.toLowerCase());[e,n].forEach(i=>{i.type='number';i.min=0;i.style.width='9em'});e.value=x.e||'';n.value=x.n||'';
 const change=()=>{x.n=parseInt(n.value)||undefined;x.e=Math.max(0,parseInt(e.value)||0);if(x.n&&x.e>x.n)x.e=x.n;if(x.n&&x.e<x.n){x.done='';if(x.s===doneV)x.s=nowV}
 const moved=rules();keep();if(moved)warn.textContent='Moved to '+sts.find(a=>a[0]===x.s)[1];f.value=x.done||'';drawProg()};
 e.onchange=n.onchange=change;
-if(x.n){const pr=el('progress','',pd);pr.max=x.n;pr.value=x.e||0}
+if(x.n){el('strong',pct(x.e,x.n)+'% '+(unit==='Pages'?'read':'watched'),pd);const pr=el('progress','',pd);pr.max=x.n;pr.value=x.e||0}
 button('+1',pd,()=>{e.value=(parseInt(e.value)||0)+1;change()});
 button('Mark completed',pd,()=>{n.value=n.value||e.value||1;e.value=n.value;change()})};
 drawProg();
