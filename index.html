@@ -38,8 +38,8 @@ body{background-image:radial-gradient(circle 280px at var(--x,75%) var(--y,15%),
 cite{display:block;font:normal .8rem 'Special Elite',monospace;margin-top:10px;opacity:.7}
 blockquote button,.row button{font-size:.75rem;padding:2px 8px;border:0;background:none;color:var(--dim)}
 form{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0;align-items:center;padding:14px;border:1px solid #444}
-.shelf{display:flex;gap:22px;align-items:flex-end;overflow-x:auto;min-height:240px;padding:20px 14px 0;border-bottom:14px solid #2a2a2a}
-.book{flex:0 0 136px;cursor:pointer;transition:transform .2s}.book:hover,.book:focus-visible{transform:translateY(-10px) rotate(-3deg)}
+.shelf{display:grid;grid-template-columns:repeat(5,minmax(0,136px));gap:32px 22px;align-items:end;align-content:start;min-height:240px;padding:20px 14px 0;border-bottom:14px solid #2a2a2a}.shelf>p{grid-column:1/-1}.shelf .cover{width:100%;height:auto;aspect-ratio:136/202}@media(max-width:700px){.shelf{gap:24px 8px;padding:20px 4px 0;font-size:.75rem}.shelf .sticker{font-size:1.5rem;top:-10px;right:-4px}.shelf .grip{padding:6px 2px}}
+.book{min-width:0;overflow-wrap:anywhere;cursor:pointer;transition:transform .2s}.book:hover,.book:focus-visible{transform:translateY(-10px) rotate(-3deg)}
 .cover{width:136px;height:202px;object-fit:cover;display:flex;align-items:center;justify-content:center;text-align:center;border:1px solid #666;background:#141414;overflow:hidden;overflow-wrap:anywhere;filter:grayscale(1)}
 .book:hover .cover{filter:none;box-shadow:6px 6px 0 #fff}
 .row{border-bottom:1px dashed #444;padding:12px 0;overflow-wrap:anywhere}
